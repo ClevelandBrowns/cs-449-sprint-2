@@ -1,0 +1,164 @@
+AI USAGE / PROMPT INFORMATION
+CS 449 Peg Solitaire Project - Sprint 3 (revised, v3)
+==========================================================
+
+Tool used
+---------
+This application was created with Claude Code (Anthropic), using the
+Claude Opus 5.5 model.
+
+https://claude.ai/share/0d76d2fb-80ad-4a03-bdbf-a4714ad0dd9c
+
+Date generated: November 12, 2026
+
+
+Prompts
+-------
+The app was built in several steps in the same Claude Code conversation.
+Attached files: the course's "CS 449 Homework Overview" PDF
+(CS449_Project.pdf) and, for step 3, the Sprint 3 assignment document
+(CS449Sprint3.docx).
+
+Prompt 1 (Sprint 2 version):
+
+    "using c# and winforms, create an application which does what sprint 2
+    specifies, but not beyond that. also make a txt file which includes
+    prompt information and that Claude code was used to create the app"
+
+Prompt 2 (first Sprint 3 version - complete manual game):
+
+    "now using that, modify it to create the sprint 3 version of the app.
+    and name the zip something uniquely identifying, like pegsolitaire_sprint3"
+
+Prompt 3 (this revised Sprint 3 version, built by modifying version 2):
+
+    "so for sprint 3, we're gonna have to redo it a bit. according to these
+    requirements in a separate sprint 3 doc. basically, "The minimum features
+    include choosing the game mode (manual or automated), choosing the board
+    size, setting up a new game, making a move (in a manual or automated
+    game), randomize the state of the board and determining if a manual or
+    automated game is over.
+
+    The main task of this assignment is adding the feature of recording a
+    game into a text file (or a lightweight database) and replaying from
+    text file."
+
+    also you need new buttons on the main page which say respectively
+    "autoplay" and "randomize""
+
+Prompt 4 (answers to questions 2-4 of the Sprint 3 document, as a .docx):
+
+    "give me a new docx file which answers 2 through 4 for the sprint 3
+    document"
+
+Prompt 5 (question 5: class hierarchy write-up and LLM design analysis):
+the text of question 5 from the Sprint 3 document, asking for (Part 1) how
+the class hierarchy handles the Manual and Automated games and (Part 2) an
+LLM analysis of modularity, cohesion, coupling and encapsulation.
+
+Change made in v3 as a result of that design analysis (encapsulation):
+the methods that change a board - Board.Initialize, ApplyMove, ShufflePegs
+and LoadState, and ReplayStep.ApplyTo - were changed from public to
+internal. Code outside PegSolitaire.Core (the WinForms UI) can now only
+read a board; every change goes through a game, which raises the events
+the UI and the GameRecorder depend on. No behavior changed and all unit
+tests still pass.
+
+
+Features in this version
+------------------------
+- Choose the board type (English, Hexagon, Diamond) and board size.
+- Choose the game mode: Manual or Automated.
+- New Game sets up a game of the chosen type, size and mode.
+- Manual moves: click a peg, then a green hole, to jump.
+- Autoplay button: the computer plays with random valid moves (nothing is
+  hard-coded). It can start a new automated game, or take over a manual
+  game in progress. Click it again to pause.
+- Randomize button: moves the remaining pegs to random holes (same number
+  of pegs), preferring a position where a move is still possible.
+- Game over detection for manual and automated games, with pegs left and
+  rating (Outstanding / Very Good / Good / Average).
+- Record game checkbox: records the game into a text file in
+  Documents\PegSolitaire Recordings (one file per game). Each event is
+  written as it happens.
+- Replay button: choose a record file and watch the game play back step by
+  step. Click "Stop Replay" to return to the current game.
+
+
+Record file format (plain text, one event per line)
+---------------------------------------------------
+    PEG SOLITAIRE RECORD 1
+    # Recorded 2026-11-12 21:30:05
+    BOARD English 7
+    MODE Manual
+    START --ooo--/--ooo--/ooooooo/ooo.ooo/ooooooo/--ooo--/--ooo--
+    MOVE 1 3 3 3
+    RANDOMIZE <board after randomizing, same format as START>
+    MODE Automated          (the computer took over)
+    MOVE ...
+    END 4 Average
+
+Board text: rows separated by '/', 'o' = peg, '.' = empty hole,
+'-' = outside the board. MOVE is: from row, from col, to row, to col.
+
+
+Source files
+------------
+Game logic (src/PegSolitaire.Core) - no user interface code:
+  Board.cs, EnglishBoard.cs,      Board shapes, move rules, randomizing
+  HexagonBoard.cs, DiamondBoard.cs  (ShufflePegs), board text form
+  BoardFactory.cs, BoardType.cs, CellState.cs, Move.cs, Rating.cs
+  GameMode.cs                     Manual / Automated
+  SolitaireGame.cs                Abstract base: what every game shares
+  ManualGame.cs                   Human player: TryMove
+  AutomatedGame.cs                Computer player: MakeAutoMove, PlayToEnd
+  GameFactory.cs                  New game of the chosen mode/type/size
+  Recording/RecordFormat.cs       Keywords of the record file
+  Recording/GameRecorder.cs       Writes a game to a text file as it is played
+  Recording/GameRecord.cs         Reads and checks a record file
+  Recording/ReplayStep.cs         MoveStep, RandomizeStep, ModeChangeStep
+  Recording/GameReplay.cs         Steps through a record
+
+User interface (src/PegSolitaire.WinForms):
+  MainForm.cs / .Designer.cs      Controls, buttons, timers for autoplay/replay
+  BoardPanel.cs                   Draws the board, reports clicked holes
+  Rendering/*.cs                  Square and hexagon board drawing
+
+Unit tests (tests/PegSolitaire.Tests, xUnit):
+  BoardInitializationTests, BoardShapeTests, BoardSizeTests,
+  MoveValidationTests, BoardStateTests, GameSetupTests,
+  ManualGameTests, AutomatedGameTests, RandomizeTests, RatingTests,
+  RecordReplayTests, BoardSetup (test helper)
+
+
+Design: class hierarchy for Manual and Automated games
+------------------------------------------------------
+SolitaireGame (abstract) holds everything both modes share: the board, the
+move count, applying a move (PerformMove), Randomize, game-over detection,
+the rating, and the MoveMade / Randomized / GameOver events.
+
+The subclasses add only what differs - how the next move is chosen:
+  ManualGame.TryMove(...)        the human chooses the move
+  AutomatedGame.MakeAutoMove()   the computer chooses a random valid move
+Mode is an abstract property overridden by each subclass. AutomatedGame
+also has a constructor that takes over an existing game, which is how
+Autoplay continues a manual game.
+
+The board hierarchy (Board -> EnglishBoard / HexagonBoard / DiamondBoard)
+handles the differences between board shapes and jump directions, so both
+game modes work on every board. Recording is separate from the game: the
+GameRecorder listens to the game's events, and each ReplayStep subclass
+knows how to apply itself to a board.
+
+
+How to build and run
+--------------------
+Requires Windows and the .NET 8 SDK (Visual Studio 2022 works).
+  1. Open PegSolitaire.sln in Visual Studio.
+  2. Set PegSolitaire.WinForms as the startup project if it isn't already,
+     then press F5.
+  3. Run the unit tests from Test > Test Explorer, or from a terminal:
+         dotnet test
+
+Command line alternative:
+    dotnet run --project src/PegSolitaire.WinForms
